@@ -1,0 +1,10 @@
+{
+  "name": "counters",
+  "private": true,
+  "type": "module",
+  "description": "Personal multi-counter tracker (static PWA, no build step).",
+  "scripts": {
+    "test": "TZ=America/New_York node --test tests/*.test.js",
+    "icons": "node tools/make-icons.mjs"
+  }
+}

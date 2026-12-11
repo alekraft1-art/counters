@@ -90,23 +90,47 @@ function toast(message) {
 
 // ---------- Sheets ----------
 
+// Whether a finger (or mouse button) is currently down anywhere on the page.
+let pointerIsDown = false;
+document.addEventListener('pointerdown', () => { pointerIsDown = true; }, true);
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => { pointerIsDown = false; }, true));
+
 /** build(sheet, close) fills the sheet and may return an element to focus. */
 function openSheet(build) {
   const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' });
   const overlay = h('div', { class: 'overlay' }, sheet);
+  const scrollY = window.scrollY;
   const onKey = (e) => { if (e.key === 'Escape') close(); };
+  let closed = false;
   function close() {
+    if (closed) return;
+    closed = true;
     document.removeEventListener('keydown', onKey);
+    // Dismiss the keyboard and undo any scrolling iOS did for it, so later taps land where they look.
+    if (overlay.contains(document.activeElement)) document.activeElement.blur();
     overlay.classList.remove('open');
     document.body.classList.remove('locked');
-    setTimeout(() => overlay.remove(), 200);
+    setTimeout(() => {
+      overlay.remove();
+      if (!document.querySelector('.overlay') && window.scrollY !== scrollY) window.scrollTo(0, scrollY);
+    }, 200);
   }
-  // Ignore the click that can follow the long-press that opened this sheet:
-  // only clicks whose press started inside the sheet (or keyboard clicks) count.
-  let pressedInside = false;
-  overlay.addEventListener('pointerdown', () => { pressedInside = true; }, true);
+  // If a long-press opened this sheet, the finger is still down: ignore the click that
+  // comes when it lifts, until a new press starts inside the sheet.
+  let ignoreLiftClick = pointerIsDown;
+  if (ignoreLiftClick) {
+    const onLift = () => {
+      document.removeEventListener('pointerup', onLift, true);
+      document.removeEventListener('pointercancel', onLift, true);
+      setTimeout(() => { ignoreLiftClick = false; }, 400);
+    };
+    document.addEventListener('pointerup', onLift, true);
+    document.addEventListener('pointercancel', onLift, true);
+  }
+  overlay.addEventListener('pointerdown', () => { ignoreLiftClick = false; }, true);
+  overlay.addEventListener('keydown', () => { ignoreLiftClick = false; }, true);
   overlay.addEventListener('click', (e) => {
-    if (!pressedInside && e.detail !== 0) { e.preventDefault(); e.stopPropagation(); return; }
+    if (ignoreLiftClick) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.target === overlay) close();
   }, true);
   document.addEventListener('keydown', onKey);
